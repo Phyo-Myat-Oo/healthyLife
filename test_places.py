@@ -1,7 +1,8 @@
+import os
 import requests
 import json
 
-googlemap_api = "REDACTED_GOOGLE_MAPS_API_KEY"
+googlemap_api = os.environ["GOOGLE_MAPS_API_KEY"]
 url = "https://places.googleapis.com/v1/places:searchNearby"
 headers = {
     "Content-Type": "application/json",

@@ -6,21 +6,20 @@ from google.genai import types
 import googlemaps
 import requests
 
-# Use your existing API key variable
-googlemap_api = "REDACTED_GOOGLE_MAPS_API_KEY"
-maps_client = googlemaps.Client(key=googlemap_api)
+# Read API credentials from environment variables (never hardcode secrets)
+googlemap_api = os.environ.get("GOOGLE_MAPS_API_KEY")
+maps_client = googlemaps.Client(key=googlemap_api) if googlemap_api else None
 
+PROJECT_ID = os.environ.get("GOOGLE_CLOUD_PROJECT")
+LOCATION = os.environ.get("GOOGLE_CLOUD_LOCATION", "us-central1")
 
-
-PROJECT_ID = "healthy-life-495205"
-
-try:
+if PROJECT_ID:
     client = genai.Client(
-       vertexai=True,
-       project=PROJECT_ID,
-       location="us-central1",
+        vertexai=True,
+        project=PROJECT_ID,
+        location=LOCATION,
     )
-except Exception:
+else:
     client = genai.Client()
 
 
@@ -29,6 +28,9 @@ def get_gym_recommendations_new(location_query: str):
     Fetches real-time gym data using the Places API (New).
     """
     try:
+        if not maps_client or not googlemap_api:
+            return "Google Maps API key not configured (set GOOGLE_MAPS_API_KEY)."
+
         # 1. Geocoding
         geo = maps_client.geocode(location_query)
         if not geo: return "Location not found."

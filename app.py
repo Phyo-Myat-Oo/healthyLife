@@ -6,16 +6,17 @@ from google.genai import types
 
 app = Flask(__name__)
 
-PROJECT_ID = "healthy-life-495205"
+PROJECT_ID = os.environ.get("GOOGLE_CLOUD_PROJECT")
+LOCATION = os.environ.get("GOOGLE_CLOUD_LOCATION", "us-central1")
 
-try:
+if PROJECT_ID:
     client = genai.Client(
-       vertexai=True,
-       project=PROJECT_ID,
-       location="us-central1",
+        vertexai=True,
+        project=PROJECT_ID,
+        location=LOCATION,
     )
-except Exception:
-    client = genai.Client() # Fallback for non-Vertex environment
+else:
+    client = genai.Client()  # Uses GEMINI_API_KEY when running outside Vertex AI
 
 # Define the home page route.
 @app.route('/', methods=['GET'])

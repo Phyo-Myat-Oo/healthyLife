@@ -1,91 +1,97 @@
-# HealthyLife 🌿
+# HealthyLife Agent
 
-**HealthyLife** is an AI-powered wellness platform designed to provide personalized health insights and management through an orchestrated system of intelligent agents. By integrating advanced backend logic with a responsive frontend, HealthyLife acts as a digital health companion.
+Multi-agent wellness planner built with **Flask**, **Google Gemini (`gemini-2.5-flash`)**, and the **Google Maps / Places API (New)**. Submit a natural-language profile or goal, and a sequential 5-step agent pipeline returns a structured JSON plan covering medical constraints, workouts, nutrition, and nearby gym recommendations.
 
-## 🚀 Project Overview
+> Developed as **Group 7** for the Google Build with AI / MMDT workshop. Full presentation deck: [`Group 7 - HealthyLife Agent.pdf`](Group%207%20-%20HealthyLife%20Agent.pdf).
 
-HealthyLife leverages an "Agentic Workflow" where specialized AI agents collaborate to solve complex health-related queries. Whether it's analyzing nutrition, suggesting workout routines, or monitoring sleep patterns, the agents work together to provide holistic advice.
+## Architecture
 
-## ✨ Key Features
+```mermaid
+flowchart LR
+    UI["Web UI (templates/index.html)"] -->|POST /plan| API["Flask Server (app.py)"]
+    API --> M["1. Medical Agent
+(TDEE, macros, constraints)"]
+    M --> W["2. Workout Planner Agent"]
+    M --> D["3. Diet & Nutrition Agent"]
+    UI -.->|location keywords| G["4. Gym Selection Agent"]
+    G <--> Maps["Google Maps Geocoding
+& Places API (New)"]
+    W --> F["5. Formatting Agent
+(structured JSON output)"]
+    D --> F
+    G --> F
+    F -->|JSON: diet, workout, wellness, gym| UI
+```
 
-- **AI Agent Orchestration:** Multiple agents (e.g., Nutritionist Agent, Fitness Coach, and Medical Researcher) working in sync.
-- **Personalized Insights:** Custom health recommendations based on user data.
-- **Interactive Dashboard:** A seamless UI for tracking goals and interacting with the agents.
-- **Secure Backend:** Robust API to handle data processing and agent management.
+## How It Works
 
-## 🏗️ Architecture
+1. **Medical Agent** — Parses the user's profile/goals into a standardized constraints block (TDEE, macros, sleep schedule, restricted exercises).
+2. **Workout Planner Agent** — Generates targeted exercises and sets/reps honoring those constraints.
+3. **Diet & Nutrition Agent** — Builds meal timings and portions matched to the macro targets.
+4. **Gym Selection Agent** — Detects location phrases (`near`, `in`, `at`, `around`), geocodes the location via Google Maps, queries the Places API (New) within a 5 km radius for nearby gyms and reviews, and ranks the best fit (falls back to general setup advice when no location is given).
+5. **Formatting Agent** — Uses Gemini JSON mode (`response_mime_type="application/json"`) to emit keys: `diet`, `workout`, `wellness`, and `gym`.
 
-The project is divided into three primary layers:
+## Project Structure
 
-1.  **Frontend:** Built with [React/Next.js/Gradio] to provide a real-time interactive experience.
-2.  **Backend:** A Python-based server (FastAPI/Flask) that manages user sessions and API routing.
-3.  **Agent Layer:** Utilizing frameworks like [LangChain/CrewAI/AutoGPT] to define and execute agent tasks.
+```text
+healthyLife/
+├── app.py              # Flask web server (GET /, POST /plan)
+├── agent.py            # 5-step Gemini agent workflow & Places API integration
+├── templates/
+│   └── index.html      # Single-page web UI calling POST /plan
+├── Dockerfile          # Python 3.12 Alpine container image
+├── requirements.txt    # Python dependencies
+├── test_agent.py       # Manual end-to-end agent smoke test
+├── test_places.py      # Manual Places API (New) smoke test
+├── test_vertex.py      # Manual Vertex AI connectivity check
+└── Group 7 - HealthyLife Agent.pdf
+```
 
-## 🛠️ Tech Stack
-
-- **Language:** Python 3.12+
-- **CLI Framework:** [Typer](https://typer.tiangolo.com/) (for management scripts)
-- **UI:** [Gradio](https://www.gradio.app/) / JavaScript
-- **AI Logic:** OpenAI / Google Gemini API
-- **Database:** [PostgreSQL/MongoDB]
-
-## 🔧 Installation & Setup
+## Quickstart
 
 ### Prerequisites
-- Python 3.12 or higher
-- Node.js (if using a JS-based frontend)
-- API Keys for your LLM providers (e.g., `GOOGLE_API_KEY`)
+- Python 3.12+
+- A Gemini API key (`GEMINI_API_KEY`) **or** Google Cloud project with Vertex AI enabled (`GOOGLE_CLOUD_PROJECT`)
+- A Google Maps API key (`GOOGLE_MAPS_API_KEY`) with Geocoding and Places API (New) enabled *(optional — required only for live gym lookups)*
 
-### 1. Clone the Repository
+### Local Setup
+
 ```bash
-git clone <https://github.com/yourusername/healthyLife.git>
+git clone https://github.com/Phyo-Myat-Oo/healthyLife.git
 cd healthyLife
-```
 
-### 2. Backend Setup
-```bash
-cd backend
-python -m venv venv
-source venv/bin/activate  # On Windows use `venv\Scripts\activate`
+python -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
+
+cp .env.example .env
+# Export the values from .env into your shell:
+export GEMINI_API_KEY="your-gemini-key"
+export GOOGLE_MAPS_API_KEY="your-maps-key"
+# Or for Vertex AI:
+# export GOOGLE_CLOUD_PROJECT="your-gcp-project-id"
+# export GOOGLE_CLOUD_LOCATION="us-central1"
+
+python app.py
 ```
 
-### 3. Frontend Setup
+Open `http://localhost:8080` and send a request such as:
+`"I want to build muscle, I live in New York, and I am 25."`
+
+### Docker
+
 ```bash
-cd ../frontend
-npm install
+docker build -t healthylife-agent .
+docker run --rm -p 8080:8080   -e GEMINI_API_KEY="your-gemini-key"   -e GOOGLE_MAPS_API_KEY="your-maps-key"   healthylife-agent
 ```
 
-### 4. Environment Variables
-Create a `.env` file in the root directory:
-```env
-DATABASE_URL=your_db_url
-GEMINI_API_KEY=your_api_key
-DEBUG=True
-```
+## API
 
-## 🏃 Usage
+- `GET /` — Renders the web interface.
+- `POST /plan` — Accepts `{"prompt": "..."}` and returns JSON with `diet`, `workout`, `wellness`, and `gym` fields.
 
-### Starting the Backend
-```bash
-python main.py run
-```
+## Design Trade-offs & Next Steps
 
-### Starting the Frontend
-```bash
-npm run dev
-```
-
-## 🤝 Contributing
-
-Contributions are welcome! Please open an issue or submit a pull request for any improvements.
-
-## 📄 License
-
-This project is licensed under the MIT License - see the LICENSE file for details.
-```
-
-### Key Considerations for your README:
-1.  **Agent Roles:** In the "Features" section, you might want to explicitly list what your agents do (e.g., "The Diet-Agent parses food logs using Vision models").
-2.  **Visuals:** If you have a Gradio interface, adding a screenshot or a GIF of the agents interacting with a user really helps new users understand the value immediately.
-3.  **Deployment:** Once you're ready to host the app, adding a "Deployment" section for platforms like Vercel or Hugging Face Spaces would be a great addition.
+- **Deterministic sequential chain vs. autonomous tool-calling:** The current pipeline uses a predictable 5-step sequential chain and simple keyword matching for gym search. Replacing the keyword check with Gemini function calling / structured location extraction would prevent false triggers on words like `"in"`.
+- **Parallelizing independent agents:** Steps 2 (Workout), 3 (Diet), and 4 (Gym) only depend on Step 1 (Medical), so running them concurrently would significantly reduce end-to-end latency.
+- **Security hygiene:** Credentials are loaded strictly from environment variables (`.env.example` provided). Any API keys previously committed in earlier project history should be rotated and restricted in Google Cloud Console.
